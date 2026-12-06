@@ -1,0 +1,47 @@
+name: VisualCI
+
+on:
+  push:
+    branches: [dev]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  NODE_OPTIONS: --max_old_space_size=6144
+  # English only: no token needed for the nightly translations.
+  SKIP_FETCH_NIGHTLY_TRANSLATIONS: "1"
+
+jobs:
+  screenshots:
+    name: Gallery screenshots
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - name: Check out files from GitHub
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node and install
+        uses: ./.github/actions/setup
+
+      - name: Build gallery
+        uses: ./.github/actions/build
+        with:
+          target: build-gallery
+          is-test: true
+
+      - name: Install Chromium
+        run: pnpm exec playwright install --with-deps chromium
+
+      - name: Take screenshots of the Lovelace card pages
+        run: node test/visualci/screenshots.mjs gallery/dist visualci-out
+
+      - name: Upload to VisualCI
+        uses: DocSpring/visualci/clients/github-action@v0.2.32
+        with:
+          token: ${{ secrets.VISUALCI_TOKEN }}
+          upload: visualci-out
